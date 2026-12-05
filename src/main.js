@@ -1,591 +1,718 @@
-import * as THREE from 'three';
 import './style.css';
+import * as THREE from 'three';
 
-document.querySelector('#app').innerHTML = `
-  <main class="page">
-    <header class="topbar">
-      <div class="brand">
-        <div class="brand-mark">✦</div>
-        <span>MADE OF MOMENTS</span>
-      </div>
-      <div class="top-note">A little universe of her</div>
-    </header>
+const app = document.querySelector('#app');
 
-    <section class="intro">
-      <div class="eyebrow">A PORTRAIT MADE OF LIGHT</div>
-      <h1>Some people are <span>magic.</span></h1>
-      <p class="subtitle">
-        Thousands of tiny lights, finding their way home
-        to create a portrait worth remembering.
+app.innerHTML = `
+  <div class="intro" id="intro">
+    <div class="intro-stars" id="introStars"></div>
+    <div class="intro-orbit orbit-one"></div>
+    <div class="intro-orbit orbit-two"></div>
+
+    <div class="intro-content">
+      <p class="intro-eyebrow">AN UNIVERSE MADE OF MOMENTS</p>
+      <div class="intro-symbol">✧</div>
+
+      <h1>
+        Some souls<br />
+        <em>feel like starlight.</em>
+      </h1>
+
+      <p class="intro-description">
+        Somewhere between a million little moments,<br />
+        a universe found its favourite person.
       </p>
-    </section>
 
-    <section class="stage" id="stage">
-      <div class="stage-label">01 / PARTICLE PORTRAIT</div>
-      <div class="loading" id="loading">PREPARING HER UNIVERSE...</div>
-      <div class="stage-status" id="status">INITIALISING</div>
-    </section>
+      <button class="enter-button" id="enterButton">
+        <span>ENTER THE UNIVERSE</span>
+        <span class="enter-arrow">↗</span>
+      </button>
 
-    <section class="controls">
-      <button class="control-button primary" id="reform">✧ Rebuild portrait</button>
-      <button class="control-button" id="scatter">Scatter the lights</button>
-      <button class="control-button" id="change">Change colours</button>
-    </section>
-
-    <div class="palette-row">
-      <span>Colour universe</span>
-      <div class="swatches">
-        <button class="swatch active" data-palette="original" title="Original colours" style="background:linear-gradient(135deg,#e6b7ff,#bca1e8)"></button>
-        <button class="swatch" data-palette="violet" title="Violet" style="background:#a875ff"></button>
-        <button class="swatch" data-palette="rose" title="Rose" style="background:#ff8cb9"></button>
-        <button class="swatch" data-palette="gold" title="Gold" style="background:#f4cb79"></button>
-        <button class="swatch" data-palette="ice" title="Ice" style="background:#8de7f4"></button>
-      </div>
+      <p class="intro-footer">A LITTLE SOMETHING MADE WITH CARE</p>
     </div>
 
-    <section class="gallery" id="gallery">
-      <label class="add-photo" for="photoInput" title="Add photographs">+</label>
-      <input class="hidden-input" id="photoInput" type="file" accept="image/*" multiple>
+    <div class="intro-bottom">
+      <span>01 / A PORTRAIT IN PARTICLES</span>
+      <span>MADE OF MOMENTS</span>
+    </div>
+  </div>
+
+  <main class="main-experience" id="experience">
+    <header class="topbar">
+      <a class="brand" href="#">MADE OF MOMENTS<span> ✧</span></a>
+      <span class="topbar-label">A DIGITAL UNIVERSE</span>
+    </header>
+
+    <section class="hero">
+      <div class="hero-copy">
+        <p class="eyebrow">A MILLION LITTLE DETAILS</p>
+        <h2>Some people<br /><em>are magic.</em></h2>
+        <p class="hero-description">
+          Every little dot holds a piece of a picture.
+          Together, they become something beautiful.
+        </p>
+      </div>
+
+      <div class="portrait-frame">
+        <div id="portraitCanvas"></div>
+        <div class="portrait-caption">
+          <span>01 / THE PORTRAIT</span>
+          <span>MADE OF STARDUST</span>
+        </div>
+      </div>
+
+      <div class="controls">
+        <button id="rebuildButton">✧ Reform portrait</button>
+        <button id="scatterButton">Scatter particles</button>
+        <button id="paletteButton">Change colours</button>
+
+        <label class="upload-button">
+          Add photographs
+          <input
+            id="photoInput"
+            type="file"
+            accept="image/*"
+            multiple
+            hidden
+          />
+        </label>
+      </div>
+
+      <div class="gallery" id="gallery"></div>
     </section>
 
-    <p class="hint">Move your cursor or touch the portrait to stir the lights.</p>
-    <footer class="footer">MADE OF LIGHT · MADE OF MOMENTS</footer>
+    <footer class="page-footer">
+      <span>EVERY DOT HAS A PLACE.</span>
+      <span>MADE WITH A LITTLE MAGIC ✧</span>
+    </footer>
   </main>
 `;
 
-const stage = document.getElementById('stage');
-const loading = document.getElementById('loading');
-const statusText = document.getElementById('status');
-const gallery = document.getElementById('gallery');
-const photoInput = document.getElementById('photoInput');
+// --------------------------------------------------
+// INTRODUCTION
+// --------------------------------------------------
 
-// Particle count: high density, with a mobile performance limit.
+const intro = document.querySelector('#intro');
+const enterButton = document.querySelector('#enterButton');
+const stars = document.querySelector('#introStars');
+
+let hasEntered = false;
+
+for (let i = 0; i < 150; i++) {
+  const star = document.createElement('span');
+
+  star.className = 'intro-star';
+  star.style.left = `${Math.random() * 100}%`;
+  star.style.top = `${Math.random() * 100}%`;
+  star.style.animationDelay = `${Math.random() * 5}s`;
+  star.style.animationDuration = `${2 + Math.random() * 4}s`;
+
+  stars.appendChild(star);
+}
+
+// --------------------------------------------------
+// PARTICLE SETTINGS
+// --------------------------------------------------
+
 const COUNT = window.innerWidth < 700 ? 45000 : 100000;
 
 const FORMATION_TIME = 30000;
 const SCATTER_TIME = 5500;
 
-const scene = new THREE.Scene();
+const palettes = [
+  ['#fff1fa', '#e5a4ff', '#b68aff', '#83aaff'],
+  ['#ffffff', '#ffd2e7', '#ff9cce', '#bd8cff'],
+  ['#fff4d9', '#ffcf87', '#f58fbc', '#a98cff'],
+  ['#d9fff8', '#a4e8ff', '#a4b5ff', '#e0a8ff'],
+  ['#ffffff', '#f7e9ff', '#d6b7ff', '#ffb8d5']
+];
 
-const camera = new THREE.PerspectiveCamera(
-  42,
-  stage.clientWidth / stage.clientHeight,
-  0.1,
-  100
-);
+let paletteIndex = 0;
 
-camera.position.z = 15;
+let scene;
+let camera;
+let renderer;
+let geometry;
+let material;
+let points;
 
-const renderer = new THREE.WebGLRenderer({
-  antialias: true,
-  alpha: true,
-  powerPreference: 'high-performance'
-});
+let targets;
+let scatterTargets;
+let startPositions;
+let currentPositions;
 
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
-renderer.setSize(stage.clientWidth, stage.clientHeight);
-renderer.outputColorSpace = THREE.SRGBColorSpace;
-stage.appendChild(renderer.domElement);
+let mode = 'idle';
 
-const positions = new Float32Array(COUNT * 3);
-const targets = new Float32Array(COUNT * 3);
-const startPositions = new Float32Array(COUNT * 3);
-const scatterTargets = new Float32Array(COUNT * 3);
-
-const colors = new Float32Array(COUNT * 3);
-const originalColors = new Float32Array(COUNT * 3);
-const sizes = new Float32Array(COUNT);
-
-const geometry = new THREE.BufferGeometry();
-
-for (let i = 0; i < COUNT; i++) {
-  const p = i * 3;
-
-  positions[p] = (Math.random() - 0.5) * 22;
-  positions[p + 1] = (Math.random() - 0.5) * 16;
-  positions[p + 2] = (Math.random() - 0.5) * 8;
-
-  sizes[i] = 0.65 + Math.random() * 0.35;
-}
-
-geometry.setAttribute(
-  'position',
-  new THREE.BufferAttribute(positions, 3)
-);
-
-geometry.setAttribute(
-  'color',
-  new THREE.BufferAttribute(colors, 3)
-);
-
-geometry.setAttribute(
-  'aSize',
-  new THREE.BufferAttribute(sizes, 1)
-);
-
-const material = new THREE.ShaderMaterial({
-  transparent: true,
-  depthWrite: false,
-  blending: THREE.NormalBlending,
-
-  vertexShader: `
-    attribute float aSize;
-    attribute vec3 color;
-    varying vec3 vColor;
-
-    void main() {
-      vColor = color;
-
-      vec4 viewPosition = modelViewMatrix * vec4(position, 1.0);
-      gl_Position = projectionMatrix * viewPosition;
-
-      gl_PointSize = aSize * (65.0 / -viewPosition.z);
-    }
-  `,
-
-  fragmentShader: `
-    varying vec3 vColor;
-
-    void main() {
-      float distanceFromCenter = distance(gl_PointCoord, vec2(0.5));
-
-      if (distanceFromCenter > 0.5) discard;
-
-      float edge = 1.0 - smoothstep(0.32, 0.5, distanceFromCenter);
-
-      gl_FragColor = vec4(vColor, edge);
-    }
-  `
-});
-
-const particles = new THREE.Points(geometry, material);
-scene.add(particles);
-
-// Background stars
-const starCount = 900;
-const starPositions = new Float32Array(starCount * 3);
-
-for (let i = 0; i < starCount; i++) {
-  const p = i * 3;
-  starPositions[p] = (Math.random() - 0.5) * 27;
-  starPositions[p + 1] = (Math.random() - 0.5) * 19;
-  starPositions[p + 2] = -3 - Math.random() * 10;
-}
-
-const starGeometry = new THREE.BufferGeometry();
-starGeometry.setAttribute(
-  'position',
-  new THREE.BufferAttribute(starPositions, 3)
-);
-
-const stars = new THREE.Points(
-  starGeometry,
-  new THREE.PointsMaterial({
-    color: 0xbda0e7,
-    size: 0.035,
-    transparent: true,
-    opacity: 0.65
-  })
-);
-
-scene.add(stars);
-
-let mode = 'forming';
-let transitionStart = performance.now();
+let transitionStart = 0;
 let transitionDuration = FORMATION_TIME;
-let activePalette = 'original';
-let activePhotoIndex = 0;
 
+let activePhoto = null;
+let animationStarted = false;
+
+let pointerX = 0;
+let pointerY = 0;
 let pointerActive = false;
-const pointer = new THREE.Vector2(999, 999);
-const pointerWorld = new THREE.Vector3();
+let pointerDirty = false;
+let interactionEnabled = false;
 
-const raycaster = new THREE.Raycaster();
+// --------------------------------------------------
+// THREE.JS INITIALIZATION
+// --------------------------------------------------
 
-const paletteTints = {
-  original: [1, 1, 1],
-  violet: [0.82, 0.58, 1],
-  rose: [1, 0.56, 0.77],
-  gold: [1, 0.82, 0.48],
-  ice: [0.58, 0.91, 1]
-};
+function initThree() {
+  const container = document.querySelector('#portraitCanvas');
 
-let photoUrls = [];
+  if (!container) {
+    console.error('Portrait container was not found.');
+    return;
+  }
 
-function applyPalette(name) {
-  activePalette = name;
-  const tint = paletteTints[name];
+  scene = new THREE.Scene();
+
+  camera = new THREE.PerspectiveCamera(
+    45,
+    container.clientWidth / container.clientHeight,
+    0.1,
+    100
+  );
+
+  camera.position.z = 12;
+
+  renderer = new THREE.WebGLRenderer({
+    alpha: true,
+    antialias: true
+  });
+
+  renderer.setPixelRatio(
+    Math.min(window.devicePixelRatio, 2)
+  );
+
+  renderer.setSize(
+    container.clientWidth,
+    container.clientHeight
+  );
+
+  container.appendChild(renderer.domElement);
+
+  // Mouse and touch pointer interaction
+  renderer.domElement.addEventListener('pointermove', (event) => {
+    const rect = renderer.domElement.getBoundingClientRect();
+
+    const viewHeight =
+      2 *
+      Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) *
+      camera.position.z;
+
+    const viewWidth = viewHeight * camera.aspect;
+
+    pointerX =
+      ((event.clientX - rect.left) / rect.width - 0.5) *
+      viewWidth;
+
+    pointerY =
+      (0.5 - (event.clientY - rect.top) / rect.height) *
+      viewHeight;
+
+    pointerActive = true;
+    pointerDirty = true;
+  });
+
+  renderer.domElement.addEventListener('pointerleave', () => {
+    pointerActive = false;
+    pointerDirty = true;
+  });
+
+  // Particle geometry
+  geometry = new THREE.BufferGeometry();
+
+  currentPositions = new Float32Array(COUNT * 3);
+  targets = new Float32Array(COUNT * 3);
+  scatterTargets = new Float32Array(COUNT * 3);
+  startPositions = new Float32Array(COUNT * 3);
 
   for (let i = 0; i < COUNT; i++) {
     const p = i * 3;
 
-    colors[p] = Math.min(1, originalColors[p] * tint[0]);
-    colors[p + 1] = Math.min(1, originalColors[p + 1] * tint[1]);
-    colors[p + 2] = Math.min(1, originalColors[p + 2] * tint[2]);
+    currentPositions[p] =
+      (Math.random() - 0.5) * 14;
+
+    currentPositions[p + 1] =
+      (Math.random() - 0.5) * 14;
+
+    currentPositions[p + 2] =
+      (Math.random() - 0.5) * 4;
+
+    scatterTargets[p] =
+      (Math.random() - 0.5) * 24;
+
+    scatterTargets[p + 1] =
+      (Math.random() - 0.5) * 24;
+
+    scatterTargets[p + 2] =
+      (Math.random() - 0.5) * 12;
   }
 
-  geometry.attributes.color.needsUpdate = true;
+  geometry.setAttribute(
+    'position',
+    new THREE.BufferAttribute(currentPositions, 3)
+  );
 
-  document.querySelectorAll('.swatch').forEach(button => {
-    button.classList.toggle(
-      'active',
-      button.dataset.palette === name
-    );
+  // Keep the complete particle cloud inside its bounding volume.
+  geometry.boundingSphere = new THREE.Sphere(
+    new THREE.Vector3(0, 0, 0),
+    30
+  );
+
+  // IMPORTANT: Preserve normal blending.
+  material = new THREE.PointsMaterial({
+    color: 0xffffff,
+    size: 0.018,
+    transparent: true,
+    opacity: 0.95,
+    depthWrite: false,
+    blending: THREE.NormalBlending,
+    vertexColors: true,
+    sizeAttenuation: true
   });
+
+  points = new THREE.Points(geometry, material);
+
+  scene.add(points);
+
+  window.addEventListener('resize', resizeScene);
+
+  animate();
 }
 
-function beginTransition(destination, duration, nextMode) {
-  startPositions.set(positions);
-  transitionStart = performance.now();
-  transitionDuration = duration;
-  mode = nextMode;
-  statusText.textContent =
-    nextMode === 'forming' ? 'GATHERING THE LIGHTS' : 'RELEASING THE LIGHTS';
+// --------------------------------------------------
+// RESPONSIVE RESIZING
+// --------------------------------------------------
+
+function resizeScene() {
+  if (!renderer || !camera) return;
+
+  const container = document.querySelector('#portraitCanvas');
+
+  if (!container || !container.clientHeight) return;
+
+  camera.aspect =
+    container.clientWidth / container.clientHeight;
+
+  camera.updateProjectionMatrix();
+
+  renderer.setSize(
+    container.clientWidth,
+    container.clientHeight
+  );
 }
+
+// --------------------------------------------------
+// IMAGE TO PARTICLE CONVERSION
+// --------------------------------------------------
 
 function buildPortrait(image) {
+  if (!geometry || !material) return;
+
   const canvas = document.createElement('canvas');
+
   const ctx = canvas.getContext('2d', {
     willReadFrequently: true
   });
 
-  // Higher source resolution preserves small facial details.
+  if (!ctx) {
+    console.error('Could not create image processing context.');
+    return;
+  }
+
   const maxWidth = 420;
   const maxHeight = 540;
 
   const scale = Math.min(
-    maxWidth / image.naturalWidth,
-    maxHeight / image.naturalHeight,
-    1
+    maxWidth / image.width,
+    maxHeight / image.height
   );
 
-  canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
-  canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+  canvas.width = Math.max(
+    1,
+    Math.round(image.width * scale)
+  );
 
-  ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+  canvas.height = Math.max(
+    1,
+    Math.round(image.height * scale)
+  );
 
-  const data = ctx.getImageData(
-    0, 0, canvas.width, canvas.height
-  ).data;
+  ctx.drawImage(
+    image,
+    0,
+    0,
+    canvas.width,
+    canvas.height
+  );
+
+  const imageData = ctx.getImageData(
+    0,
+    0,
+    canvas.width,
+    canvas.height
+  );
+
+  const data = imageData.data;
 
   const pixelCount = canvas.width * canvas.height;
 
-  if (pixelCount < 100) {
-    throw new Error('The photograph is too small.');
-  }
+  const portraitWidth = 5.8;
 
-  // Uniform sampling across the entire photograph.
-  // This avoids random gaps in important facial areas.
-  const sceneHeight = 9.2;
-  const sceneWidth = sceneHeight * canvas.width / canvas.height;
+  const portraitHeight =
+    portraitWidth * canvas.height / canvas.width;
+
+  const colorArray = new Float32Array(COUNT * 3);
+
+  const tintColor = new THREE.Color(
+    palettes[paletteIndex][1]
+  );
 
   for (let i = 0; i < COUNT; i++) {
     const pixelIndex = Math.min(
-  pixelCount - 1,
-  Math.floor(i * pixelCount / COUNT)
-);
-    const p = i * 3;
-    const c = pixelIndex * 4;
+      pixelCount - 1,
+      Math.floor(i * pixelCount / COUNT)
+    );
+
+    const pixel = pixelIndex * 4;
 
     const x = pixelIndex % canvas.width;
+
     const y = Math.floor(pixelIndex / canvas.width);
 
+    const p = i * 3;
+
+    // Full photograph positioning
     targets[p] =
-      (x / (canvas.width - 1) - 0.5) * sceneWidth;
+      (x / canvas.width - 0.5) * portraitWidth;
 
     targets[p + 1] =
-      (0.5 - y / (canvas.height - 1)) * sceneHeight;
+      (0.5 - y / canvas.height) * portraitHeight;
 
-    // Tiny depth variation gives the portrait a little life
-    // without destroying its recognizable silhouette.
-    targets[p + 2] = (Math.random() - 0.5) * 0.07;
+    targets[p + 2] =
+      (Math.random() - 0.5) * 0.12;
 
-    originalColors[p] = data[c] / 255;
-    originalColors[p + 1] = data[c + 1] / 255;
-    originalColors[p + 2] = data[c + 2] / 255;
+    // Original photograph RGB
+    let r = data[pixel] / 255;
+    let g = data[pixel + 1] / 255;
+    let b = data[pixel + 2] / 255;
+
+    // Contrast enhancement
+    const contrast = 1.45;
+
+    r = Math.max(
+      0,
+      Math.min(1, (r - 0.5) * contrast + 0.5)
+    );
+
+    g = Math.max(
+      0,
+      Math.min(1, (g - 0.5) * contrast + 0.5)
+    );
+
+    b = Math.max(
+      0,
+      Math.min(1, (b - 0.5) * contrast + 0.5)
+    );
+
+    // Subtle palette tint
+    colorArray[p] =
+      r * 0.88 + tintColor.r * 0.12;
+
+    colorArray[p + 1] =
+      g * 0.88 + tintColor.g * 0.12;
+
+    colorArray[p + 2] =
+      b * 0.88 + tintColor.b * 0.12;
   }
 
-  // Start particles across a wide spiral cloud.
-  for (let i = 0; i < COUNT; i++) {
-    const p = i * 3;
-    const angle = i * 2.39996;
-    const radius = 3 + Math.random() * 8;
-
-    positions[p] = Math.cos(angle) * radius;
-    positions[p + 1] = Math.sin(angle) * radius;
-    positions[p + 2] = (Math.random() - 0.5) * 9;
-  }
-
-  // Prepare a beautiful scatter destination for each particle.
-  for (let i = 0; i < COUNT; i++) {
-    const p = i * 3;
-
-    const angle = i * 2.39996;
-    const radius = 2.5 + Math.random() * 6.5;
-
-    scatterTargets[p] =
-      targets[p] + Math.cos(angle) * radius;
-
-    scatterTargets[p + 1] =
-      targets[p + 1] + Math.sin(angle) * radius;
-
-    scatterTargets[p + 2] =
-      targets[p + 2] + (Math.random() - 0.5) * 8;
-  }
+  geometry.setAttribute(
+    'color',
+    new THREE.BufferAttribute(colorArray, 3)
+  );
 
   geometry.attributes.position.needsUpdate = true;
+  geometry.attributes.color.needsUpdate = true;
 
-  applyPalette(activePalette);
+  material.vertexColors = true;
+  material.size = 0.014;
 
-  beginTransition(targets, FORMATION_TIME, 'forming');
+  interactionEnabled = false;
+  pointerDirty = true;
 
-  loading.classList.add('hidden');
+  beginTransition(FORMATION_TIME, 'forming');
 }
 
-function loadPhoto(url) {
-  loading.classList.remove('hidden');
-  loading.textContent = 'READING EVERY LITTLE DETAIL...';
+// --------------------------------------------------
+// PARTICLE TRANSITIONS
+// --------------------------------------------------
 
+function beginTransition(duration, nextMode) {
+  if (!currentPositions) return;
+
+  startPositions = new Float32Array(currentPositions);
+
+  transitionStart = performance.now();
+
+  transitionDuration = duration;
+
+  mode = nextMode;
+}
+
+function rebuild() {
+  if (!activePhoto) return;
+
+  if (!animationStarted) {
+    initThree();
+    animationStarted = true;
+  }
+
+  buildPortrait(activePhoto);
+}
+
+function scatter() {
+  if (!animationStarted) return;
+
+  interactionEnabled = false;
+
+  beginTransition(SCATTER_TIME, 'scattered');
+}
+
+// --------------------------------------------------
+// PARTICLE ANIMATION AND CURSOR INTERACTION
+// --------------------------------------------------
+
+function animate() {
+  requestAnimationFrame(animate);
+
+  if (!renderer || !scene || !camera) return;
+
+  // Formation and scattering animation
+  if (mode === 'forming' || mode === 'scattered') {
+    const elapsed =
+      performance.now() - transitionStart;
+
+    const progress = Math.min(
+      elapsed / transitionDuration,
+      1
+    );
+
+    const eased = progress < 0.5
+      ? 4 * progress * progress * progress
+      : 1 - Math.pow(-2 * progress + 2, 3) / 2;
+
+    for (let i = 0; i < COUNT * 3; i++) {
+      const destination =
+        mode === 'forming'
+          ? targets[i]
+          : scatterTargets[i];
+
+      currentPositions[i] =
+        startPositions[i] +
+        (destination - startPositions[i]) * eased;
+    }
+
+    geometry.attributes.position.needsUpdate = true;
+
+    if (progress >= 1) {
+      const finishedMode = mode;
+
+      mode = 'idle';
+
+      interactionEnabled =
+        finishedMode === 'forming';
+
+      pointerDirty = true;
+    }
+  }
+
+  // Cursor ripple interaction
+  if (
+    mode === 'idle' &&
+    interactionEnabled &&
+    pointerDirty
+  ) {
+    for (let i = 0; i < COUNT; i++) {
+      const p = i * 3;
+
+      const baseX = targets[p];
+      const baseY = targets[p + 1];
+      const baseZ = targets[p + 2];
+
+      let x = baseX;
+      let y = baseY;
+      let z = baseZ;
+
+      if (pointerActive) {
+        const dx = baseX - pointerX;
+        const dy = baseY - pointerY;
+
+        const distance = Math.sqrt(
+          dx * dx + dy * dy
+        );
+
+        const radius = 1.15;
+
+        if (distance < radius && distance > 0.0001) {
+          const strength =
+            (1 - distance / radius) * 0.32;
+
+          x += (dx / distance) * strength;
+          y += (dy / distance) * strength;
+          z += strength * 0.7;
+        }
+      }
+
+      currentPositions[p] = x;
+      currentPositions[p + 1] = y;
+      currentPositions[p + 2] = z;
+    }
+
+    geometry.attributes.position.needsUpdate = true;
+
+    pointerDirty = false;
+  }
+
+  // Very subtle portrait movement
+  if (points) {
+    points.rotation.y =
+      Math.sin(performance.now() * 0.0002) * 0.025;
+  }
+
+  renderer.render(scene, camera);
+}
+
+// --------------------------------------------------
+// PHOTO MANAGEMENT
+// --------------------------------------------------
+
+function setPortraitFromImage(image) {
+  activePhoto = image;
+
+  if (!animationStarted) {
+    initThree();
+    animationStarted = true;
+  }
+
+  buildPortrait(image);
+}
+
+function addPhoto(url, label) {
   const image = new Image();
 
   image.onload = () => {
-    try {
-      buildPortrait(image);
-    } catch (error) {
-      console.error(error);
-      loading.textContent = 'COULD NOT PROCESS THIS IMAGE';
-      alert(error.message);
+    const gallery = document.querySelector('#gallery');
+
+    const item = document.createElement('button');
+
+    item.className = 'gallery-item';
+
+    const thumbnail = document.createElement('img');
+
+    thumbnail.src = url;
+    thumbnail.alt = 'Portrait thumbnail';
+
+    const caption = document.createElement('span');
+
+    caption.textContent = label;
+
+    item.appendChild(thumbnail);
+    item.appendChild(caption);
+
+    item.addEventListener('click', () => {
+      setPortraitFromImage(image);
+    });
+
+    gallery.appendChild(item);
+
+    if (!activePhoto) {
+      activePhoto = image;
+
+      if (hasEntered) {
+        setPortraitFromImage(image);
+      }
     }
   };
 
   image.onerror = () => {
-    loading.textContent = 'PHOTOGRAPH NOT FOUND';
-    console.error('Could not load:', url);
+    console.error('Could not load photograph:', url);
   };
 
   image.src = url;
 }
 
-function scatter() {
-  beginTransition(
-    scatterTargets,
-    SCATTER_TIME,
-    'scattering'
-  );
-}
+// --------------------------------------------------
+// BUTTON EVENTS
+// --------------------------------------------------
 
-function reform() {
-  beginTransition(
-    targets,
-    FORMATION_TIME,
-    'forming'
-  );
-}
+enterButton.addEventListener('click', () => {
+  if (hasEntered) return;
 
-function addThumbnail(url, index) {
-  const button = document.createElement('button');
-  button.className = 'gallery-item';
-  button.type = 'button';
-  button.title = `Photograph ${index + 1}`;
+  hasEntered = true;
 
-  const img = document.createElement('img');
-  img.src = url;
-  img.alt = `Portrait ${index + 1}`;
+  enterButton.disabled = true;
 
-  button.appendChild(img);
+  enterButton.innerHTML =
+    '<span>WELCOME TO THE UNIVERSE</span> <span>✧</span>';
 
-  button.addEventListener('click', () => {
-    activePhotoIndex = index;
-    loadPhoto(url);
-    updateThumbnails();
-  });
+  intro.classList.add('intro-leaving');
 
-  gallery.insertBefore(
-    button,
-    gallery.querySelector('.add-photo')
-  );
-}
+  setTimeout(() => {
+    intro.style.display = 'none';
 
-function updateThumbnails() {
-  gallery.querySelectorAll('.gallery-item').forEach((item, index) => {
-    item.classList.toggle('active', index === activePhotoIndex);
-  });
-}
+    document
+      .querySelector('#experience')
+      .classList.add('experience-visible');
 
-photoInput.addEventListener('change', event => {
-  const files = Array.from(event.target.files || []);
-
-  files.forEach(file => {
-    if (!file.type.startsWith('image/')) return;
-
-    const url = URL.createObjectURL(file);
-    photoUrls.push(url);
-
-    const index = photoUrls.length - 1;
-    addThumbnail(url, index);
-
-    if (index === 0) {
-      activePhotoIndex = 0;
-      loadPhoto(url);
-      updateThumbnails();
-    }
-  });
-
-  event.target.value = '';
+    rebuild();
+  }, 1100);
 });
 
-document.getElementById('reform').addEventListener('click', reform);
-document.getElementById('scatter').addEventListener('click', scatter);
+document
+  .querySelector('#rebuildButton')
+  .addEventListener('click', rebuild);
 
-document.getElementById('change').addEventListener('click', () => {
-  const names = ['violet', 'rose', 'gold', 'ice', 'original'];
-  const index = names.indexOf(activePalette);
-  applyPalette(names[(index + 1) % names.length]);
-});
+document
+  .querySelector('#scatterButton')
+  .addEventListener('click', scatter);
 
-document.querySelectorAll('.swatch').forEach(button => {
-  button.addEventListener('click', () => {
-    applyPalette(button.dataset.palette);
+document
+  .querySelector('#paletteButton')
+  .addEventListener('click', () => {
+    paletteIndex =
+      (paletteIndex + 1) % palettes.length;
+
+    rebuild();
   });
-});
 
-// Mouse and touch interaction
-function movePointer(event) {
-  const rect = renderer.domElement.getBoundingClientRect();
+// --------------------------------------------------
+// MULTIPLE PHOTO UPLOAD
+// --------------------------------------------------
 
-  pointer.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
-  pointer.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
-
-  pointerActive = true;
-}
-
-renderer.domElement.addEventListener('pointermove', movePointer);
-
-renderer.domElement.addEventListener('pointerleave', () => {
-  pointerActive = false;
-  pointer.set(999, 999);
-});
-
-function animate() {
-  requestAnimationFrame(animate);
-
-  const now = performance.now();
-
-  // Transition progress.
-  let progress = Math.min(
-    1,
-    (now - transitionStart) / transitionDuration
-  );
-
-  // Smooth easing for formation and scattering.
-  const eased = progress * progress * (3 - 2 * progress);
-
-  if (mode === 'forming') {
-    const seconds = Math.ceil(
-      (1 - progress) * FORMATION_TIME / 1000
+document
+  .querySelector('#photoInput')
+  .addEventListener('change', (event) => {
+    const files = Array.from(
+      event.target.files || []
     );
 
-    statusText.textContent = progress < 1
-      ? `GATHERING THE LIGHTS · ${seconds}s`
-      : 'HER PORTRAIT · COMPLETE';
-  } else if (mode === 'scattering') {
-    statusText.textContent = progress < 1
-      ? 'A UNIVERSE OF LIGHT'
-      : 'FLOATING THROUGH SPACE';
-  }
+    files.forEach((file) => {
+      if (!file.type.startsWith('image/')) return;
 
-  if (progress >= 1 && mode !== 'idle') {
-    mode = mode === 'forming' ? 'idle' : 'scattered';
-  }
+      const url = URL.createObjectURL(file);
 
-  // Pointer interaction in the portrait plane.
-  raycaster.setFromCamera(pointer, camera);
-  raycaster.ray.intersectPlane(
-    new THREE.Plane(new THREE.Vector3(0, 0, 1), 0),
-    pointerWorld
-  );
+      addPhoto(url, file.name);
+    });
 
-  const pos = geometry.attributes.position.array;
+    event.target.value = '';
+  });
 
-  for (let i = 0; i < COUNT; i++) {
-    const p = i * 3;
+// --------------------------------------------------
+// LOAD ORIGINAL PHOTOGRAPH
+// --------------------------------------------------
 
-    let tx = pos[p];
-    let ty = pos[p + 1];
-    let tz = pos[p + 2];
-
-    if (mode === 'forming') {
-      tx = startPositions[p] +
-        (targets[p] - startPositions[p]) * eased;
-
-      ty = startPositions[p + 1] +
-        (targets[p + 1] - startPositions[p + 1]) * eased;
-
-      tz = startPositions[p + 2] +
-        (targets[p + 2] - startPositions[p + 2]) * eased;
-    } else if (mode === 'scattering') {
-      tx = startPositions[p] +
-        (scatterTargets[p] - startPositions[p]) * eased;
-
-      ty = startPositions[p + 1] +
-        (scatterTargets[p + 1] - startPositions[p + 1]) * eased;
-
-      tz = startPositions[p + 2] +
-        (scatterTargets[p + 2] - startPositions[p + 2]) * eased;
-    } else if (mode === 'idle') {
-      tx = targets[p];
-      ty = targets[p + 1];
-      tz = targets[p + 2];
-    } else if (mode === 'scattered') {
-      const angle = now * 0.00025 + i * 0.0004;
-      tx = scatterTargets[p] + Math.cos(angle) * 0.12;
-      ty = scatterTargets[p + 1] + Math.sin(angle) * 0.12;
-      tz = scatterTargets[p + 2] + Math.sin(angle * 0.7) * 0.15;
-    }
-
-    // Gentle cursor repulsion.
-    if (pointerActive) {
-      const dx = pos[p] - pointerWorld.x;
-      const dy = pos[p + 1] - pointerWorld.y;
-      const distanceSquared = dx * dx + dy * dy;
-
-      if (distanceSquared < 2.0) {
-        const distance = Math.sqrt(distanceSquared) + 0.001;
-        const force = (1.4 - distance) * 0.09;
-
-        tx += (dx / distance) * force;
-        ty += (dy / distance) * force;
-      }
-    }
-
-    const speed = mode === 'forming' ? 0.16 : 0.085;
-
-    pos[p] += (tx - pos[p]) * speed;
-    pos[p + 1] += (ty - pos[p + 1]) * speed;
-    pos[p + 2] += (tz - pos[p + 2]) * speed;
-  }
-
-  geometry.attributes.position.needsUpdate = true;
-
-  stars.rotation.z += 0.00006;
-
-  renderer.render(scene, camera);
-}
-
-function resize() {
-  const width = stage.clientWidth;
-  const height = stage.clientHeight;
-
-  camera.aspect = width / height;
-  camera.updateProjectionMatrix();
-
-  renderer.setSize(width, height);
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
-}
-
-window.addEventListener('resize', resize);
-
-animate();
-
-// Automatically load the main portrait.
-loadPhoto('/portrait.jpeg');
+addPhoto('/portrait.jpeg', 'Original portrait');
